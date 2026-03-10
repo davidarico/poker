@@ -108,7 +108,7 @@ export function setBigBlindIndex(index: number): void {
 }
 
 export function startHand(): void {
-  if (state.players.length < 2) return;
+  if (state.players.length < 3) return;
   const players = state.players.map((p, i) => ({
     ...p,
     betThisRound: 0,
@@ -142,7 +142,15 @@ export function startHand(): void {
   state.players = afterBlinds;
   state.pot = pot;
   state.callAmount = Math.max(smallBlindAmt, bigBlindAmt);
+  // First to act is Under the Gun (left of Big Blind), not the Big Blind
   state.currentTurnIndex = (state.bigBlindIndex + 1) % state.players.length;
+  notify();
+}
+
+export function setPlayerChips(playerId: string, chips: number): void {
+  const p = state.players.find((x) => x.id === playerId);
+  if (!p) return;
+  p.chips = Math.max(0, chips);
   notify();
 }
 

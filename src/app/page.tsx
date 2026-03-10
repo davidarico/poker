@@ -110,6 +110,8 @@ export default function HomePage() {
     );
   }
 
+  const handStarted = game.callAmount > 0;
+  const positionLabel = game.getPositionLabel(player.id);
   const isMyTurn = game.isPlayerTurn(player.id);
   const validActions = game.getValidActions(player.id);
   const toCall = game.getCallAmount(player.id);
@@ -118,6 +120,9 @@ export default function HomePage() {
     <main className="mx-auto max-w-md px-4 py-8">
       <div className="rounded-xl border border-stone-700 bg-stone-900/50 p-6 mb-6">
         <p className="text-stone-400 text-sm">{player.name}</p>
+        {positionLabel && (
+          <p className="text-amber-300/90 text-sm font-medium mt-0.5">You are the {positionLabel}</p>
+        )}
         <p className="text-3xl font-bold text-amber-400 mt-1">{player.chips} chips</p>
         {player.betThisRound > 0 && (
           <p className="text-stone-500 text-sm mt-1">Bet this round: {player.betThisRound}</p>
@@ -130,13 +135,19 @@ export default function HomePage() {
         )}
       </div>
 
-      {!isMyTurn && (
+      {!handStarted && (
+        <p className="text-stone-500 text-center py-4 rounded-xl border border-stone-700 bg-stone-900/30 px-4">
+          Waiting for the admin to start the hand. You need at least 3 players; first to act will be Under the Gun (left of the Big Blind).
+        </p>
+      )}
+
+      {handStarted && !isMyTurn && (
         <p className="text-stone-500 text-center py-4">
           Waiting for your turn...
         </p>
       )}
 
-      {isMyTurn && validActions.length > 0 && (
+      {handStarted && isMyTurn && validActions.length > 0 && (
         <div className="rounded-xl border border-stone-700 bg-stone-900/50 p-6">
           <p className="text-amber-400 font-medium mb-4">Your turn</p>
           <div className="flex flex-wrap gap-2">

@@ -4,12 +4,17 @@ import { useState } from "react";
 import Link from "next/link";
 import { useGame } from "@/context/GameContext";
 
+function getButtonIndex(bigBlindIndex: number, n: number): number {
+  return (bigBlindIndex - 2 + n) % n;
+}
+
 export default function AdminPage() {
   const game = useGame();
   const [smallBlindInput, setSmallBlindInput] = useState(String(game.smallBlind));
   const [bigBlindInput, setBigBlindInput] = useState(String(game.bigBlind));
   const [anteInput, setAnteInput] = useState(String(game.ante));
   const [winnerId, setWinnerId] = useState("");
+  const [chipsEdit, setChipsEdit] = useState<Record<string, string>>({});
 
   const setBlindsFromInput = () => {
     const small = parseInt(smallBlindInput, 10);
@@ -127,47 +132,89 @@ export default function AdminPage() {
           <p className="text-stone-500">No players yet. Join from the homepage.</p>
         ) : (
           <ul className="space-y-3">
-            {game.players.map((player, index) => (
-              <li
-                key={player.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-700 bg-stone-800/50 px-4 py-3"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="font-medium text-stone-200">{player.name}</span>
-                  <span className="text-amber-400">{player.chips} chips</span>
-                  {index === game.smallBlindIndex && (
-                    <span className="rounded bg-stone-600 px-2 py-0.5 text-xs text-stone-300">
-                      SB
-                    </span>
-                  )}
-                  {index === game.bigBlindIndex && (
-                    <span className="rounded bg-stone-600 px-2 py-0.5 text-xs text-stone-300">
-                      BB
-                    </span>
-                  )}
-                  {player.hasFolded && (
-                    <span className="text-red-400 text-sm">Folded</span>
-                  )}
-                  {player.isAllIn && !player.hasFolded && (
-                    <span className="text-amber-300 text-sm">All in</span>
-                  )}
-                  {player.betThisRound > 0 && (
-                    <span className="text-stone-500 text-sm">
-                      Bet: {player.betThisRound}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => game.removePlayer(player.id)}
-                    className="rounded bg-red-900/60 px-2 py-1 text-sm text-red-300 hover:bg-red-900/80"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </li>
-            ))}
+            {game.players.map((player, index) => {
+              const n = game.players.length;
+              const buttonIndex = n >= 3 ? getButtonIndex(game.bigBlindIndex, n) : -1;
+              const utgIndex = n >= 3 ? (game.bigBlindIndex + 1) % n : -1;
+              const chipsValue = chipsEdit[player.id] ?? String(player.chips);
+              return (
+                <li
+                  key={player.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-700 bg-stone-800/50 px-4 py-3"
+                >
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <span className="font-medium text-stone-200">{player.name}</span>
+                    {index === buttonIndex && (
+                      <span className="rounded bg-stone-600 px-2 py-0.5 text-xs text-stone-300">
+                        BTN
+                      </span>
+                    )}
+                    {index === game.smallBlindIndex && (
+                      <span className="rounded bg-stone-600 px-2 py-0.5 text-xs text-stone-300">
+                        SB
+                      </span>
+                    )}
+                    {index === game.bigBlindIndex && (
+                      <span className="rounded bg-stone-600 px-2 py-0.5 text-xs text-stone-300">
+                        BB
+                      </span>
+                    )}
+                    {index === utgIndex && (
+                      <span className="rounded bg-stone-600 px-2 py-0.5 text-xs text-stone-300">
+                        UTG
+                      </span>
+                    )}
+                    {player.hasFolded && (
+                      <span className="text-red-400 text-sm">Folded</span>
+                    )}
+                    {player.isAllIn && !player.hasFolded && (
+                      <span className="text-amber-300 text-sm">All in</span>
+                    )}
+                    {player.betThisRound > 0 && (
+                      <span className="text-stone-500 text-sm">
+                        Bet: {player.betThisRound}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="sr-only">Chips for {player.name}</label>
+                    <input
+                      type="number"
+                      min={0}
+                      className="w-20 rounded border border-stone-600 bg-stone-800 px-2 py-1 text-sm text-right"
+                      value={chipsValue}
+                      onChange={(e) =>
+                        setChipsEdit((prev) => ({ ...prev, [player.id]: e.target.value }))
+                      }
+                      onBlur={() => {
+                        const v = parseInt(chipsValue, 10);
+                        if (!isNaN(v) && v >= 0) {
+                          game.setPlayerChips(player.id, v);
+                          setChipsEdit((prev) => {
+                            const next = { ...prev };
+                            delete next[player.id];
+                            return next;
+                          });
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.currentTarget.blur();
+                        }
+                      }}
+                    />
+                    <span className="text-stone-500 text-sm">chips</span>
+                    <button
+                      type="button"
+                      onClick={() => game.removePlayer(player.id)}
+                      className="rounded bg-red-900/60 px-2 py-1 text-sm text-red-300 hover:bg-red-900/80"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -175,16 +222,19 @@ export default function AdminPage() {
       <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
         <h2 className="text-lg font-semibold text-stone-200 mb-4">Start hand</h2>
         <p className="text-sm text-stone-500 mb-3">
-          Post blinds and ante, then first to act is the player after the big blind.
+          Requires 3 players. Post blinds and ante; first to act is Under the Gun (left of the Big Blind).
         </p>
         <button
           type="button"
           onClick={game.startHand}
-          disabled={game.players.length < 2}
+          disabled={game.players.length < 3}
           className="rounded bg-amber-600 px-4 py-2 font-medium text-stone-950 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Start hand
         </button>
+        {game.players.length > 0 && game.players.length < 3 && (
+          <p className="text-amber-300/90 text-sm mt-2">Add {3 - game.players.length} more player(s) to start.</p>
+        )}
       </section>
 
       <section className="rounded-xl border border-stone-700 bg-stone-900/50 p-6">

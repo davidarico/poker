@@ -38,6 +38,8 @@ type GameContextValue = GameState & {
   isPlayerTurn: (playerId: string) => boolean;
   getValidActions: (playerId: string) => PlayerAction[];
   getCallAmount: (playerId: string) => number;
+  getPositionLabel: (playerId: string) => string | null;
+  setPlayerChips: (playerId: string, chips: number) => void;
   isConnected: boolean;
 };
 
@@ -117,6 +119,26 @@ export function GameProvider({ children }: { children: ReactNode }) {
     postAction({ type: "declareWinner", playerId }).catch(() => {});
   }, []);
 
+  const setPlayerChips = useCallback((playerId: string, chips: number) => {
+    postAction({ type: "setPlayerChips", playerId, chips }).catch(() => {});
+  }, []);
+
+  const getPositionLabel = useCallback(
+    (playerId: string): string | null => {
+      const index = state.players.findIndex((p) => p.id === playerId);
+      if (index === -1 || state.players.length < 3) return null;
+      const n = state.players.length;
+      const buttonIndex = (state.bigBlindIndex - 2 + n) % n;
+      const utgIndex = (state.bigBlindIndex + 1) % n;
+      if (index === buttonIndex) return "Button";
+      if (index === state.smallBlindIndex) return "Small blind";
+      if (index === state.bigBlindIndex) return "Big blind";
+      if (index === utgIndex) return "Under the Gun";
+      return null;
+    },
+    [state.players, state.smallBlindIndex, state.bigBlindIndex]
+  );
+
   const getPlayerById = useCallback(
     (id: string) => state.players.find((p) => p.id === id),
     [state.players]
@@ -175,6 +197,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       isPlayerTurn,
       getValidActions,
       getCallAmount,
+      getPositionLabel,
+      setPlayerChips,
       isConnected,
     }),
     [
@@ -194,6 +218,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       isPlayerTurn,
       getValidActions,
       getCallAmount,
+      getPositionLabel,
+      setPlayerChips,
     ]
   );
 
