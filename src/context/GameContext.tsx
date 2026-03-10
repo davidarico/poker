@@ -1,0 +1,207 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import type { GameState, Player, PlayerAction } from "@/types/game";
+
+const initialState: GameState = {
+  players: [],
+  smallBlind: 5,
+  bigBlind: 10,
+  ante: 0,
+  smallBlindIndex: 0,
+  bigBlindIndex: 1,
+  currentTurnIndex: 0,
+  pot: 0,
+  callAmount: 0,
+};
+
+type GameContextValue = GameState & {
+  addPlayer: (name: string, chips: number) => Promise<string>;
+  removePlayer: (id: string) => void;
+  setBlinds: (small: number, big: number) => void;
+  setAnte: (ante: number) => void;
+  setSmallBlindIndex: (index: number) => void;
+  setBigBlindIndex: (index: number) => void;
+  playerAction: (playerId: string, action: PlayerAction, raiseAmount?: number) => void;
+  declareWinner: (playerId: string) => void;
+  startHand: () => void;
+  getPlayerById: (id: string) => Player | undefined;
+  getCurrentPlayer: () => Player | undefined;
+  isPlayerTurn: (playerId: string) => boolean;
+  getValidActions: (playerId: string) => PlayerAction[];
+  getCallAmount: (playerId: string) => number;
+  isConnected: boolean;
+};
+
+const GameContext = createContext<GameContextValue | null>(null);
+
+async function postAction(body: object): Promise<{ ok: boolean; playerId?: string }> {
+  const res = await fetch("/api/game/action", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? "Request failed");
+  return data;
+}
+
+export function GameProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<GameState>(initialState);
+  const [isConnected, setIsConnected] = useState(false);
+
+  // Subscribe to game state stream (pub/sub) – all clients get updates
+  useEffect(() => {
+    const url = typeof window !== "undefined" ? `${window.location.origin}/api/game/stream` : "";
+    if (!url) return;
+    const es = new EventSource(url);
+    es.onopen = () => setIsConnected(true);
+    es.onerror = () => setIsConnected(false);
+    es.onmessage = (e) => {
+      try {
+        const next = JSON.parse(e.data) as GameState;
+        if (next && Array.isArray(next.players)) setState(next);
+      } catch {
+        // ignore
+      }
+    };
+    return () => {
+      es.close();
+      setIsConnected(false);
+    };
+  }, []);
+
+  const addPlayer = useCallback(async (name: string, chips: number): Promise<string> => {
+    const data = await postAction({ type: "addPlayer", name, chips });
+    if (data.playerId) return data.playerId;
+    throw new Error("No player id returned");
+  }, []);
+
+  const removePlayer = useCallback((id: string) => {
+    postAction({ type: "removePlayer", id }).catch(() => {});
+  }, []);
+
+  const setBlinds = useCallback((small: number, big: number) => {
+    postAction({ type: "setBlinds", small, big }).catch(() => {});
+  }, []);
+
+  const setAnte = useCallback((ante: number) => {
+    postAction({ type: "setAnte", ante }).catch(() => {});
+  }, []);
+
+  const setSmallBlindIndex = useCallback((index: number) => {
+    postAction({ type: "setSmallBlindIndex", index }).catch(() => {});
+  }, []);
+
+  const setBigBlindIndex = useCallback((index: number) => {
+    postAction({ type: "setBigBlindIndex", index }).catch(() => {});
+  }, []);
+
+  const startHand = useCallback(() => {
+    postAction({ type: "startHand" }).catch(() => {});
+  }, []);
+
+  const playerAction = useCallback((playerId: string, action: PlayerAction, raiseAmount?: number) => {
+    postAction({ type: "playerAction", playerId, action, raiseAmount }).catch(() => {});
+  }, []);
+
+  const declareWinner = useCallback((playerId: string) => {
+    postAction({ type: "declareWinner", playerId }).catch(() => {});
+  }, []);
+
+  const getPlayerById = useCallback(
+    (id: string) => state.players.find((p) => p.id === id),
+    [state.players]
+  );
+
+  const getCurrentPlayer = useCallback(() => state.players[state.currentTurnIndex], [state]);
+
+  const isPlayerTurn = useCallback(
+    (playerId: string) => state.players[state.currentTurnIndex]?.id === playerId,
+    [state.currentTurnIndex, state.players]
+  );
+
+  const getValidActions = useCallback(
+    (playerId: string): PlayerAction[] => {
+      const player = state.players.find((p) => p.id === playerId);
+      if (!player || player.hasFolded || player.isAllIn) return [];
+      if (!isPlayerTurn(playerId)) return [];
+      const toCall = state.callAmount - player.betThisRound;
+      const canCheck = toCall <= 0;
+      const canCall = toCall > 0 && player.chips >= toCall;
+      const canRaise = player.chips > toCall;
+      const actions: PlayerAction[] = [];
+      if (canCheck) actions.push("check");
+      if (canCall) actions.push("call");
+      if (canRaise) actions.push("raise");
+      actions.push("fold");
+      actions.push("all-in");
+      return actions;
+    },
+    [state, isPlayerTurn]
+  );
+
+  const getCallAmount = useCallback(
+    (playerId: string) => {
+      const player = state.players.find((p) => p.id === playerId);
+      if (!player) return 0;
+      return Math.max(0, state.callAmount - player.betThisRound);
+    },
+    [state]
+  );
+
+  const value = useMemo<GameContextValue>(
+    () => ({
+      ...state,
+      addPlayer,
+      removePlayer,
+      setBlinds,
+      setAnte,
+      setSmallBlindIndex,
+      setBigBlindIndex,
+      playerAction,
+      declareWinner,
+      startHand,
+      getPlayerById,
+      getCurrentPlayer,
+      isPlayerTurn,
+      getValidActions,
+      getCallAmount,
+      isConnected,
+    }),
+    [
+      state,
+      isConnected,
+      addPlayer,
+      removePlayer,
+      setBlinds,
+      setAnte,
+      setSmallBlindIndex,
+      setBigBlindIndex,
+      playerAction,
+      declareWinner,
+      startHand,
+      getPlayerById,
+      getCurrentPlayer,
+      isPlayerTurn,
+      getValidActions,
+      getCallAmount,
+    ]
+  );
+
+  return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
+}
+
+export function useGame() {
+  const ctx = useContext(GameContext);
+  if (!ctx) throw new Error("useGame must be used within GameProvider");
+  return ctx;
+}

@@ -1,0 +1,220 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useGame } from "@/context/GameContext";
+
+export default function AdminPage() {
+  const game = useGame();
+  const [smallBlindInput, setSmallBlindInput] = useState(String(game.smallBlind));
+  const [bigBlindInput, setBigBlindInput] = useState(String(game.bigBlind));
+  const [anteInput, setAnteInput] = useState(String(game.ante));
+  const [winnerId, setWinnerId] = useState("");
+
+  const setBlindsFromInput = () => {
+    const small = parseInt(smallBlindInput, 10);
+    const big = parseInt(bigBlindInput, 10);
+    if (!isNaN(small) && !isNaN(big) && small >= 0 && big >= 0) {
+      game.setBlinds(small, big);
+    }
+  };
+
+  const setAnteFromInput = () => {
+    const ante = parseInt(anteInput, 10);
+    if (!isNaN(ante) && ante >= 0) game.setAnte(ante);
+  };
+
+  const handleDeclareWinner = () => {
+    if (winnerId) {
+      game.declareWinner(winnerId);
+      setWinnerId("");
+    }
+  };
+
+  return (
+    <main className="mx-auto max-w-2xl px-4 py-8">
+      <div className="mb-8 flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-amber-400">Admin</h1>
+        <Link
+          href="/"
+          className="text-sm text-stone-400 hover:text-stone-200"
+        >
+          ← Back to game
+        </Link>
+      </div>
+
+      <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
+        <h2 className="text-lg font-semibold text-stone-200 mb-4">Blinds & ante</h2>
+        <div className="flex flex-wrap gap-4 items-end mb-4">
+          <div>
+            <label className="block text-sm text-stone-400 mb-1">Small blind</label>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                min={0}
+                value={smallBlindInput}
+                onChange={(e) => setSmallBlindInput(e.target.value)}
+                onBlur={setBlindsFromInput}
+                className="w-24 rounded border border-stone-600 bg-stone-800 px-3 py-2"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm text-stone-400 mb-1">Big blind</label>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                min={0}
+                value={bigBlindInput}
+                onChange={(e) => setBigBlindInput(e.target.value)}
+                onBlur={setBlindsFromInput}
+                className="w-24 rounded border border-stone-600 bg-stone-800 px-3 py-2"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm text-stone-400 mb-1">Ante</label>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                min={0}
+                value={anteInput}
+                onChange={(e) => setAnteInput(e.target.value)}
+                onBlur={setAnteFromInput}
+                className="w-24 rounded border border-stone-600 bg-stone-800 px-3 py-2"
+              />
+            </div>
+          </div>
+        </div>
+        {game.players.length > 0 && (
+          <div className="flex flex-wrap gap-4 items-end">
+            <div>
+              <label className="block text-sm text-stone-400 mb-1">Small blind (who)</label>
+              <select
+                value={Math.min(game.smallBlindIndex, game.players.length - 1)}
+                onChange={(e) => game.setSmallBlindIndex(Number(e.target.value))}
+                className="rounded border border-stone-600 bg-stone-800 px-3 py-2"
+              >
+                {game.players.map((p, i) => (
+                  <option key={p.id} value={i}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm text-stone-400 mb-1">Big blind (who)</label>
+              <select
+                value={Math.min(game.bigBlindIndex, game.players.length - 1)}
+                onChange={(e) => game.setBigBlindIndex(Number(e.target.value))}
+                className="rounded border border-stone-600 bg-stone-800 px-3 py-2"
+              >
+                {game.players.map((p, i) => (
+                  <option key={p.id} value={i}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
+        <h2 className="text-lg font-semibold text-stone-200 mb-2">Pot</h2>
+        <p className="text-2xl font-bold text-amber-400">{game.pot} chips</p>
+      </section>
+
+      <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
+        <h2 className="text-lg font-semibold text-stone-200 mb-4">Players</h2>
+        {game.players.length === 0 ? (
+          <p className="text-stone-500">No players yet. Join from the homepage.</p>
+        ) : (
+          <ul className="space-y-3">
+            {game.players.map((player, index) => (
+              <li
+                key={player.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-700 bg-stone-800/50 px-4 py-3"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="font-medium text-stone-200">{player.name}</span>
+                  <span className="text-amber-400">{player.chips} chips</span>
+                  {index === game.smallBlindIndex && (
+                    <span className="rounded bg-stone-600 px-2 py-0.5 text-xs text-stone-300">
+                      SB
+                    </span>
+                  )}
+                  {index === game.bigBlindIndex && (
+                    <span className="rounded bg-stone-600 px-2 py-0.5 text-xs text-stone-300">
+                      BB
+                    </span>
+                  )}
+                  {player.hasFolded && (
+                    <span className="text-red-400 text-sm">Folded</span>
+                  )}
+                  {player.isAllIn && !player.hasFolded && (
+                    <span className="text-amber-300 text-sm">All in</span>
+                  )}
+                  {player.betThisRound > 0 && (
+                    <span className="text-stone-500 text-sm">
+                      Bet: {player.betThisRound}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => game.removePlayer(player.id)}
+                    className="rounded bg-red-900/60 px-2 py-1 text-sm text-red-300 hover:bg-red-900/80"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
+        <h2 className="text-lg font-semibold text-stone-200 mb-4">Start hand</h2>
+        <p className="text-sm text-stone-500 mb-3">
+          Post blinds and ante, then first to act is the player after the big blind.
+        </p>
+        <button
+          type="button"
+          onClick={game.startHand}
+          disabled={game.players.length < 2}
+          className="rounded bg-amber-600 px-4 py-2 font-medium text-stone-950 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Start hand
+        </button>
+      </section>
+
+      <section className="rounded-xl border border-stone-700 bg-stone-900/50 p-6">
+        <h2 className="text-lg font-semibold text-stone-200 mb-4">Declare winner</h2>
+        <p className="text-sm text-stone-500 mb-3">
+          Give the pot to the winning player. Blinds will rotate for the next hand.
+        </p>
+        <div className="flex flex-wrap gap-2 items-center">
+          <select
+            value={winnerId}
+            onChange={(e) => setWinnerId(e.target.value)}
+            className="rounded border border-stone-600 bg-stone-800 px-3 py-2"
+          >
+            <option value="">Select winner...</option>
+            {game.players.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({p.chips} chips)
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={handleDeclareWinner}
+            disabled={!winnerId || game.pot === 0}
+            className="rounded bg-green-700 px-4 py-2 font-medium text-white hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Award pot
+          </button>
+        </div>
+      </section>
+    </main>
+  );
+}
