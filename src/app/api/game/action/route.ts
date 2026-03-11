@@ -23,59 +23,60 @@ export async function POST(request: Request) {
     const loaded = await getStateFromStorage();
     game.hydrate(loaded);
 
-    let res: Response;
+    let payload: { ok: true; playerId?: string };
     switch (body.type) {
       case "addPlayer": {
         const playerId = game.addPlayer(body.name, body.chips);
-        res = Response.json({ ok: true, playerId });
+        payload = { ok: true, playerId };
         break;
       }
       case "removePlayer":
         game.removePlayer(body.id);
-        res = Response.json({ ok: true });
+        payload = { ok: true };
         break;
       case "setBlinds":
         game.setBlinds(body.small, body.big);
-        res = Response.json({ ok: true });
+        payload = { ok: true };
         break;
       case "setAnte":
         game.setAnte(body.ante);
-        res = Response.json({ ok: true });
+        payload = { ok: true };
         break;
       case "setSmallBlindIndex":
         game.setSmallBlindIndex(body.index);
-        res = Response.json({ ok: true });
+        payload = { ok: true };
         break;
       case "setBigBlindIndex":
         game.setBigBlindIndex(body.index);
-        res = Response.json({ ok: true });
+        payload = { ok: true };
         break;
       case "startHand":
         game.startHand();
-        res = Response.json({ ok: true });
+        payload = { ok: true };
         break;
       case "playerAction":
         game.playerAction(body.playerId, body.action, body.raiseAmount);
-        res = Response.json({ ok: true });
+        payload = { ok: true };
         break;
       case "declareWinner":
         game.declareWinner(body.playerId);
-        res = Response.json({ ok: true });
+        payload = { ok: true };
         break;
       case "setPlayerChips":
         game.setPlayerChips(body.playerId, body.chips);
-        res = Response.json({ ok: true });
+        payload = { ok: true };
         break;
       case "reorderPlayers":
         game.reorderPlayers(body.playerIds);
-        res = Response.json({ ok: true });
+        payload = { ok: true };
         break;
       default:
         return Response.json({ ok: false, error: "Unknown action" }, { status: 400 });
     }
 
-    await saveStateToStorage(game.getState());
-    return res;
+    const newState = game.getState();
+    await saveStateToStorage(newState);
+    return Response.json({ ...payload, state: newState });
   } catch (e) {
     return Response.json(
       { ok: false, error: e instanceof Error ? e.message : "Bad request" },

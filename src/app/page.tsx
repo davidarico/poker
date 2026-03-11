@@ -8,16 +8,23 @@ const PLAYER_ID_KEY = "poker-player-id";
 
 export default function HomePage() {
   const game = useGame();
-  const [playerId, setPlayerId] = useState<string | null>(null);
+  const [playerId, setPlayerId] = useState<string | null>(
+    () => (typeof window !== "undefined" ? sessionStorage.getItem(PLAYER_ID_KEY) : null) ?? null
+  );
   const [name, setName] = useState("");
   const [chips, setChips] = useState("");
   const [raiseAmount, setRaiseAmount] = useState("");
 
+  // Clear player id only when state clearly doesn't include us (avoids clearing on stale/empty Blob reads)
+  const storedId = typeof window !== "undefined" ? sessionStorage.getItem(PLAYER_ID_KEY) : null;
+  const playerInGame = storedId ? game.getPlayerById(storedId) : null;
+  const shouldClearPlayerId =
+    storedId && !playerInGame && game.players.length > 0;
   useEffect(() => {
-    const stored = typeof window !== "undefined" ? sessionStorage.getItem(PLAYER_ID_KEY) : null;
-    if (stored && game.getPlayerById(stored)) setPlayerId(stored);
-    else setPlayerId(null);
-  }, [game.players, game.getPlayerById]);
+    if (!shouldClearPlayerId) return;
+    const id = requestAnimationFrame(() => setPlayerId(null));
+    return () => cancelAnimationFrame(id);
+  }, [shouldClearPlayerId]);
 
   const handleJoin = useCallback(
     async (e: React.FormEvent) => {
@@ -59,14 +66,20 @@ export default function HomePage() {
   if (playerId && !player) {
     return (
       <main className="mx-auto max-w-md px-4 py-8">
-        <p className="text-stone-400 mb-4">You are not in this game.</p>
-        <button
-          type="button"
-          onClick={handleLeave}
-          className="rounded bg-stone-700 px-4 py-2 text-sm hover:bg-stone-600"
-        >
-          Join as new player
-        </button>
+        {game.players.length === 0 ? (
+          <p className="text-stone-400">Loading your seat…</p>
+        ) : (
+          <>
+            <p className="text-stone-400 mb-4">You are not in this game.</p>
+            <button
+              type="button"
+              onClick={handleLeave}
+              className="rounded bg-stone-700 px-4 py-2 text-sm hover:bg-stone-600"
+            >
+              Join as new player
+            </button>
+          </>
+        )}
       </main>
     );
   }
@@ -74,10 +87,10 @@ export default function HomePage() {
   if (!player) {
     return (
       <main className="mx-auto max-w-md px-4 py-12">
-        <h1 className="text-2xl font-bold text-amber-400 mb-6">Join the game</h1>
+        <h1 className="text-2xl font-bold text-amber-400 mb-6">POKER? BARELY KNOW HER?</h1>
         <form onSubmit={handleJoin} className="flex flex-col gap-4">
           <div>
-            <label className="block text-sm text-stone-400 mb-1">Your name</label>
+            <label className="block text-sm text-stone-400 mb-1">Got a name punk?</label>
             <input
               type="text"
               value={name}

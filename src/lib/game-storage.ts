@@ -26,7 +26,10 @@ export async function getStateFromStorage(): Promise<GameState> {
     return getState();
   }
   try {
-    const result = await get(BLOB_PATH, { access: "private" as const });
+    const result = await get(BLOB_PATH, {
+      access: "private" as const,
+      useCache: false,
+    });
     if (!result || result.statusCode !== 200 || !result.stream) {
       return initialState;
     }

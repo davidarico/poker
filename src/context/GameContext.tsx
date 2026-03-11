@@ -46,13 +46,15 @@ type GameContextValue = GameState & {
 
 const GameContext = createContext<GameContextValue | null>(null);
 
-async function postAction(body: object): Promise<{ ok: boolean; playerId?: string }> {
+type ActionResponse = { ok: boolean; playerId?: string; state?: GameState; error?: string };
+
+async function postAction(body: object): Promise<ActionResponse> {
   const res = await fetch("/api/game/action", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = await res.json();
+  const data = (await res.json()) as ActionResponse;
   if (!res.ok) throw new Error(data.error ?? "Request failed");
   return data;
 }
@@ -68,7 +70,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const res = await fetch("/api/game/state");
         if (!res.ok) return;
         const next = (await res.json()) as GameState;
-        if (next && Array.isArray(next.players)) setState(next);
+        if (!next || !Array.isArray(next.players)) return;
+        setState((prev) => {
+          // Don't overwrite with stale empty state (avoids flash after join or on slow Blob reads)
+          if (next.players.length === 0 && prev.players.length > 0) return prev;
+          return next;
+        });
         setIsConnected(true);
       } catch {
         setIsConnected(false);
@@ -97,49 +104,56 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const addPlayer = useCallback(async (name: string, chips: number): Promise<string> => {
     const data = await postAction({ type: "addPlayer", name, chips });
+    if (data.state) setState(data.state);
     if (data.playerId) return data.playerId;
     throw new Error("No player id returned");
   }, []);
 
   const removePlayer = useCallback((id: string) => {
-    postAction({ type: "removePlayer", id }).catch(() => {});
+    postAction({ type: "removePlayer", id }).then((data) => {
+      if (data.state) setState(data.state);
+    }).catch(() => {});
+  }, []);
+
+  const applyStateFromResponse = useCallback((data: ActionResponse) => {
+    if (data.state) setState(data.state);
   }, []);
 
   const setBlinds = useCallback((small: number, big: number) => {
-    postAction({ type: "setBlinds", small, big }).catch(() => {});
-  }, []);
+    postAction({ type: "setBlinds", small, big }).then(applyStateFromResponse).catch(() => {});
+  }, [applyStateFromResponse]);
 
   const setAnte = useCallback((ante: number) => {
-    postAction({ type: "setAnte", ante }).catch(() => {});
-  }, []);
+    postAction({ type: "setAnte", ante }).then(applyStateFromResponse).catch(() => {});
+  }, [applyStateFromResponse]);
 
   const setSmallBlindIndex = useCallback((index: number) => {
-    postAction({ type: "setSmallBlindIndex", index }).catch(() => {});
-  }, []);
+    postAction({ type: "setSmallBlindIndex", index }).then(applyStateFromResponse).catch(() => {});
+  }, [applyStateFromResponse]);
 
   const setBigBlindIndex = useCallback((index: number) => {
-    postAction({ type: "setBigBlindIndex", index }).catch(() => {});
-  }, []);
+    postAction({ type: "setBigBlindIndex", index }).then(applyStateFromResponse).catch(() => {});
+  }, [applyStateFromResponse]);
 
   const startHand = useCallback(() => {
-    postAction({ type: "startHand" }).catch(() => {});
-  }, []);
+    postAction({ type: "startHand" }).then(applyStateFromResponse).catch(() => {});
+  }, [applyStateFromResponse]);
 
   const playerAction = useCallback((playerId: string, action: PlayerAction, raiseAmount?: number) => {
-    postAction({ type: "playerAction", playerId, action, raiseAmount }).catch(() => {});
-  }, []);
+    postAction({ type: "playerAction", playerId, action, raiseAmount }).then(applyStateFromResponse).catch(() => {});
+  }, [applyStateFromResponse]);
 
   const declareWinner = useCallback((playerId: string) => {
-    postAction({ type: "declareWinner", playerId }).catch(() => {});
-  }, []);
+    postAction({ type: "declareWinner", playerId }).then(applyStateFromResponse).catch(() => {});
+  }, [applyStateFromResponse]);
 
   const setPlayerChips = useCallback((playerId: string, chips: number) => {
-    postAction({ type: "setPlayerChips", playerId, chips }).catch(() => {});
-  }, []);
+    postAction({ type: "setPlayerChips", playerId, chips }).then(applyStateFromResponse).catch(() => {});
+  }, [applyStateFromResponse]);
 
   const reorderPlayers = useCallback((playerIds: string[]) => {
-    postAction({ type: "reorderPlayers", playerIds }).catch(() => {});
-  }, []);
+    postAction({ type: "reorderPlayers", playerIds }).then(applyStateFromResponse).catch(() => {});
+  }, [applyStateFromResponse]);
 
   const getPositionLabel = useCallback(
     (playerId: string): string | null => {
