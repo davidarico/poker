@@ -13,7 +13,8 @@ type ActionPayload =
   | { type: "startHand" }
   | { type: "playerAction"; playerId: string; action: PlayerAction; raiseAmount?: number }
   | { type: "declareWinner"; playerId: string }
-  | { type: "setPlayerChips"; playerId: string; chips: number };
+  | { type: "setPlayerChips"; playerId: string; chips: number }
+  | { type: "reorderPlayers"; playerIds: string[] };
 
 export async function POST(request: Request) {
   try {
@@ -49,6 +50,9 @@ export async function POST(request: Request) {
         return Response.json({ ok: true });
       case "setPlayerChips":
         game.setPlayerChips(body.playerId, body.chips);
+        return Response.json({ ok: true });
+      case "reorderPlayers":
+        game.reorderPlayers(body.playerIds);
         return Response.json({ ok: true });
       default:
         return Response.json({ ok: false, error: "Unknown action" }, { status: 400 });

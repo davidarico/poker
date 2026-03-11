@@ -127,7 +127,10 @@ export default function AdminPage() {
       </section>
 
       <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
-        <h2 className="text-lg font-semibold text-stone-200 mb-4">Players</h2>
+        <h2 className="text-lg font-semibold text-stone-200 mb-2">Players</h2>
+        <p className="text-sm text-stone-500 mb-4">
+          Order = seating order. Use ↑/↓ to reorder. Assign who is Small blind and Big blind below; Button and UTG are set from that.
+        </p>
         {game.players.length === 0 ? (
           <p className="text-stone-500">No players yet. Join from the homepage.</p>
         ) : (
@@ -137,12 +140,46 @@ export default function AdminPage() {
               const buttonIndex = n >= 3 ? getButtonIndex(game.bigBlindIndex, n) : -1;
               const utgIndex = n >= 3 ? (game.bigBlindIndex + 1) % n : -1;
               const chipsValue = chipsEdit[player.id] ?? String(player.chips);
+              const moveUp = () => {
+                if (index <= 0) return;
+                const ids = game.players.map((p) => p.id);
+                [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
+                game.reorderPlayers(ids);
+              };
+              const moveDown = () => {
+                if (index >= n - 1) return;
+                const ids = game.players.map((p) => p.id);
+                [ids[index], ids[index + 1]] = [ids[index + 1], ids[index]];
+                game.reorderPlayers(ids);
+              };
               return (
                 <li
                   key={player.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-700 bg-stone-800/50 px-4 py-3"
                 >
-                  <div className="flex items-center gap-3 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <div className="flex flex-col">
+                      <button
+                        type="button"
+                        onClick={moveUp}
+                        disabled={index === 0}
+                        className="rounded border border-stone-600 bg-stone-800 p-1 text-stone-400 hover:bg-stone-700 hover:text-stone-200 disabled:opacity-30 disabled:cursor-not-allowed"
+                        aria-label="Move up"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={moveDown}
+                        disabled={index === n - 1}
+                        className="rounded border border-stone-600 bg-stone-800 p-1 text-stone-400 hover:bg-stone-700 hover:text-stone-200 disabled:opacity-30 disabled:cursor-not-allowed"
+                        aria-label="Move down"
+                      >
+                        ↓
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 flex-wrap flex-1 min-w-0">
                     <span className="font-medium text-stone-200">{player.name}</span>
                     {index === buttonIndex && (
                       <span className="rounded bg-stone-600 px-2 py-0.5 text-xs text-stone-300">
@@ -176,7 +213,7 @@ export default function AdminPage() {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-shrink-0">
                     <label className="sr-only">Chips for {player.name}</label>
                     <input
                       type="number"

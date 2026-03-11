@@ -40,6 +40,7 @@ type GameContextValue = GameState & {
   getCallAmount: (playerId: string) => number;
   getPositionLabel: (playerId: string) => string | null;
   setPlayerChips: (playerId: string, chips: number) => void;
+  reorderPlayers: (playerIds: string[]) => void;
   isConnected: boolean;
 };
 
@@ -123,6 +124,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     postAction({ type: "setPlayerChips", playerId, chips }).catch(() => {});
   }, []);
 
+  const reorderPlayers = useCallback((playerIds: string[]) => {
+    postAction({ type: "reorderPlayers", playerIds }).catch(() => {});
+  }, []);
+
   const getPositionLabel = useCallback(
     (playerId: string): string | null => {
       const index = state.players.findIndex((p) => p.id === playerId);
@@ -199,6 +204,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       getCallAmount,
       getPositionLabel,
       setPlayerChips,
+      reorderPlayers,
       isConnected,
     }),
     [
@@ -220,6 +226,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       getCallAmount,
       getPositionLabel,
       setPlayerChips,
+      reorderPlayers,
     ]
   );
 

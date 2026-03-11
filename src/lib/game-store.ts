@@ -107,6 +107,26 @@ export function setBigBlindIndex(index: number): void {
   notify();
 }
 
+export function reorderPlayers(orderedPlayerIds: string[]): void {
+  if (orderedPlayerIds.length !== state.players.length) return;
+  const idSet = new Set(state.players.map((p) => p.id));
+  const inputSet = new Set(orderedPlayerIds);
+  if (orderedPlayerIds.some((id) => !idSet.has(id)) || inputSet.size !== idSet.size) return;
+  const playerById = new Map(state.players.map((p) => [p.id, p]));
+  const newPlayers = orderedPlayerIds.map((id) => playerById.get(id)!);
+  const oldSbId = state.players[state.smallBlindIndex]?.id;
+  const oldBbId = state.players[state.bigBlindIndex]?.id;
+  const oldTurnId = state.players[state.currentTurnIndex]?.id;
+  state.players = newPlayers;
+  state.smallBlindIndex = oldSbId != null ? newPlayers.findIndex((p) => p.id === oldSbId) : 0;
+  state.bigBlindIndex = oldBbId != null ? newPlayers.findIndex((p) => p.id === oldBbId) : 0;
+  state.currentTurnIndex = oldTurnId != null ? newPlayers.findIndex((p) => p.id === oldTurnId) : 0;
+  if (state.smallBlindIndex === -1) state.smallBlindIndex = 0;
+  if (state.bigBlindIndex === -1) state.bigBlindIndex = Math.min(1, state.players.length - 1);
+  if (state.currentTurnIndex === -1) state.currentTurnIndex = 0;
+  notify();
+}
+
 export function startHand(): void {
   if (state.players.length < 3) return;
   const players = state.players.map((p, i) => ({
