@@ -61,13 +61,29 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<GameState>(initialState);
   const [isConnected, setIsConnected] = useState(false);
 
-  // Subscribe to game state stream (pub/sub) – all clients get updates
+  // Poll state (works on Vercel and locally; keeps everyone in sync when using Blob)
+  useEffect(() => {
+    const fetchState = async () => {
+      try {
+        const res = await fetch("/api/game/state");
+        if (!res.ok) return;
+        const next = (await res.json()) as GameState;
+        if (next && Array.isArray(next.players)) setState(next);
+        setIsConnected(true);
+      } catch {
+        setIsConnected(false);
+      }
+    };
+    fetchState();
+    const interval = setInterval(fetchState, 2500);
+    return () => clearInterval(interval);
+  }, []);
+
+  // SSE stream for instant updates when running in-memory (e.g. local dev)
   useEffect(() => {
     const url = typeof window !== "undefined" ? `${window.location.origin}/api/game/stream` : "";
     if (!url) return;
     const es = new EventSource(url);
-    es.onopen = () => setIsConnected(true);
-    es.onerror = () => setIsConnected(false);
     es.onmessage = (e) => {
       try {
         const next = JSON.parse(e.data) as GameState;
@@ -76,10 +92,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         // ignore
       }
     };
-    return () => {
-      es.close();
-      setIsConnected(false);
-    };
+    return () => es.close();
   }, []);
 
   const addPlayer = useCallback(async (name: string, chips: number): Promise<string> => {

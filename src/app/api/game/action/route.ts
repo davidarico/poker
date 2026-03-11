@@ -1,5 +1,6 @@
 import type { PlayerAction } from "@/types/game";
 import * as game from "@/lib/game-store";
+import { getStateFromStorage, saveStateToStorage } from "@/lib/game-storage";
 
 export const dynamic = "force-dynamic";
 
@@ -19,44 +20,62 @@ type ActionPayload =
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as ActionPayload;
+    const loaded = await getStateFromStorage();
+    game.hydrate(loaded);
+
+    let res: Response;
     switch (body.type) {
       case "addPlayer": {
         const playerId = game.addPlayer(body.name, body.chips);
-        return Response.json({ ok: true, playerId });
+        res = Response.json({ ok: true, playerId });
+        break;
       }
       case "removePlayer":
         game.removePlayer(body.id);
-        return Response.json({ ok: true });
+        res = Response.json({ ok: true });
+        break;
       case "setBlinds":
         game.setBlinds(body.small, body.big);
-        return Response.json({ ok: true });
+        res = Response.json({ ok: true });
+        break;
       case "setAnte":
         game.setAnte(body.ante);
-        return Response.json({ ok: true });
+        res = Response.json({ ok: true });
+        break;
       case "setSmallBlindIndex":
         game.setSmallBlindIndex(body.index);
-        return Response.json({ ok: true });
+        res = Response.json({ ok: true });
+        break;
       case "setBigBlindIndex":
         game.setBigBlindIndex(body.index);
-        return Response.json({ ok: true });
+        res = Response.json({ ok: true });
+        break;
       case "startHand":
         game.startHand();
-        return Response.json({ ok: true });
+        res = Response.json({ ok: true });
+        break;
       case "playerAction":
         game.playerAction(body.playerId, body.action, body.raiseAmount);
-        return Response.json({ ok: true });
+        res = Response.json({ ok: true });
+        break;
       case "declareWinner":
         game.declareWinner(body.playerId);
-        return Response.json({ ok: true });
+        res = Response.json({ ok: true });
+        break;
       case "setPlayerChips":
         game.setPlayerChips(body.playerId, body.chips);
-        return Response.json({ ok: true });
+        res = Response.json({ ok: true });
+        break;
       case "reorderPlayers":
         game.reorderPlayers(body.playerIds);
-        return Response.json({ ok: true });
+        res = Response.json({ ok: true });
+        break;
       default:
         return Response.json({ ok: false, error: "Unknown action" }, { status: 400 });
     }
+
+    await saveStateToStorage(game.getState());
+    return res;
   } catch (e) {
     return Response.json(
       { ok: false, error: e instanceof Error ? e.message : "Bad request" },

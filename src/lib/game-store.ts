@@ -42,6 +42,11 @@ export function getState(): GameState {
   return JSON.parse(JSON.stringify(state)) as GameState;
 }
 
+/** Load state from external storage (e.g. Blob) before applying actions. In-memory only; does not notify. */
+export function hydrate(s: GameState): void {
+  state = JSON.parse(JSON.stringify(s)) as GameState;
+}
+
 export function subscribe(cb: (s: GameState) => void): () => void {
   subscribers.add(cb);
   return () => subscribers.delete(cb);
