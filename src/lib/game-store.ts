@@ -16,17 +16,16 @@ const initialState: GameState = {
   callAmount: 0,
 };
 
+/** Returns index of next player to act, or -1 when no one can act (everyone folded or all-in). */
 function getNextTurnIndex(state: GameState): number {
   const { players, currentTurnIndex } = state;
-  const active = players.filter((p) => !p.hasFolded && !p.isAllIn);
-  if (active.length <= 1) return currentTurnIndex;
   const n = players.length;
   for (let i = 1; i <= n; i++) {
     const idx = (currentTurnIndex + i) % n;
     const p = players[idx];
     if (!p.hasFolded && !p.isAllIn) return idx;
   }
-  return currentTurnIndex;
+  return -1;
 }
 
 let state: GameState = { ...initialState };

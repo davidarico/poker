@@ -8,18 +8,21 @@ const PLAYER_ID_KEY = "poker-player-id";
 
 export default function HomePage() {
   const game = useGame();
-  const [playerId, setPlayerId] = useState<string | null>(
-    () => (typeof window !== "undefined" ? sessionStorage.getItem(PLAYER_ID_KEY) : null) ?? null
-  );
+  const [playerId, setPlayerId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [chips, setChips] = useState("");
   const [raiseAmount, setRaiseAmount] = useState("");
 
+  // Restore player id from sessionStorage after mount (client-only; avoids hydration mismatch)
+  useEffect(() => {
+    const stored = sessionStorage.getItem(PLAYER_ID_KEY);
+    if (stored) setPlayerId(stored);
+  }, []);
+
   // Clear player id only when state clearly doesn't include us (avoids clearing on stale/empty Blob reads)
-  const storedId = typeof window !== "undefined" ? sessionStorage.getItem(PLAYER_ID_KEY) : null;
-  const playerInGame = storedId ? game.getPlayerById(storedId) : null;
+  const playerInGame = playerId ? game.getPlayerById(playerId) : null;
   const shouldClearPlayerId =
-    storedId && !playerInGame && game.players.length > 0;
+    playerId && !playerInGame && game.players.length > 0;
   useEffect(() => {
     if (!shouldClearPlayerId) return;
     const id = requestAnimationFrame(() => setPlayerId(null));
@@ -145,6 +148,9 @@ export default function HomePage() {
         )}
         {player.isAllIn && !player.hasFolded && (
           <p className="text-amber-300 text-sm mt-2 font-medium">All in</p>
+        )}
+        {game.pot > 0 && (
+          <p className="text-stone-300 text-sm mt-3 pt-3 border-t border-stone-700">Pot: {game.pot} chips</p>
         )}
       </div>
 

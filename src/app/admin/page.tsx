@@ -150,7 +150,9 @@ export default function AdminPage() {
         {game.callAmount === 0 ? (
           <p className="text-stone-500">No hand in progress. Start a hand to see whose turn it is.</p>
         ) : !currentPlayer ? (
-          <p className="text-stone-500">Waiting for next action.</p>
+          <p className="text-stone-500">
+            {game.pot > 0 ? "Showdown — no one left to act. Declare a winner below." : "Waiting for next action."}
+          </p>
         ) : currentPlayer.hasFolded || currentPlayer.isAllIn ? (
           <p className="text-stone-500">
             <span className="text-stone-300">{currentPlayer.name}</span> has folded or is all in; turn will advance.
@@ -241,6 +243,35 @@ export default function AdminPage() {
         {game.players.length > 0 && game.players.length < 3 && (
           <p className="text-amber-300/90 text-sm mt-2">Add {3 - game.players.length} more player(s) to start.</p>
         )}
+      </section>
+
+      <section className="rounded-xl border border-stone-700 bg-stone-900/50 p-6">
+        <h2 className="text-lg font-semibold text-stone-200 mb-4">Declare winner</h2>
+        <p className="text-sm text-stone-500 mb-3">
+          Give the pot to the winning player. Blinds will rotate for the next hand.
+        </p>
+        <div className="flex flex-wrap gap-2 items-center">
+          <select
+            value={winnerId}
+            onChange={(e) => setWinnerId(e.target.value)}
+            className="rounded border border-stone-600 bg-stone-800 px-3 py-2"
+          >
+            <option value="">Select winner...</option>
+            {game.players.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({p.chips} chips)
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={handleDeclareWinner}
+            disabled={!winnerId || game.pot === 0}
+            className="rounded bg-green-700 px-4 py-2 font-medium text-white hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Award pot
+          </button>
+        </div>
       </section>
 
       <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
@@ -371,35 +402,6 @@ export default function AdminPage() {
             })}
           </ul>
         )}
-      </section>
-
-      <section className="rounded-xl border border-stone-700 bg-stone-900/50 p-6">
-        <h2 className="text-lg font-semibold text-stone-200 mb-4">Declare winner</h2>
-        <p className="text-sm text-stone-500 mb-3">
-          Give the pot to the winning player. Blinds will rotate for the next hand.
-        </p>
-        <div className="flex flex-wrap gap-2 items-center">
-          <select
-            value={winnerId}
-            onChange={(e) => setWinnerId(e.target.value)}
-            className="rounded border border-stone-600 bg-stone-800 px-3 py-2"
-          >
-            <option value="">Select winner...</option>
-            {game.players.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} ({p.chips} chips)
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={handleDeclareWinner}
-            disabled={!winnerId || game.pot === 0}
-            className="rounded bg-green-700 px-4 py-2 font-medium text-white hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Award pot
-          </button>
-        </div>
       </section>
     </main>
   );
