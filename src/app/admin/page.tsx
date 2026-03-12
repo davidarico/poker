@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useGame } from "@/context/GameContext";
+import type { PlayerAction } from "@/types/game";
 
 function getButtonIndex(bigBlindIndex: number, n: number): number {
   return (bigBlindIndex - 2 + n) % n;
@@ -15,6 +16,24 @@ export default function AdminPage() {
   const [anteInput, setAnteInput] = useState(String(game.ante));
   const [winnerId, setWinnerId] = useState("");
   const [chipsEdit, setChipsEdit] = useState<Record<string, string>>({});
+  const [raiseAmount, setRaiseAmount] = useState("");
+
+  const currentPlayer = game.getCurrentPlayer();
+  const validActions = currentPlayer ? game.getValidActions(currentPlayer.id) : [];
+  const toCall = currentPlayer ? game.getCallAmount(currentPlayer.id) : 0;
+
+  const playForPlayer = (action: PlayerAction) => {
+    if (!currentPlayer) return;
+    if (action === "raise") {
+      const amt = parseInt(raiseAmount, 10);
+      if (!isNaN(amt) && amt > 0) {
+        game.playerAction(currentPlayer.id, action, amt);
+        setRaiseAmount("");
+      }
+      return;
+    }
+    game.playerAction(currentPlayer.id, action);
+  };
 
   const setBlindsFromInput = () => {
     const small = parseInt(smallBlindInput, 10);
@@ -124,6 +143,104 @@ export default function AdminPage() {
       <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
         <h2 className="text-lg font-semibold text-stone-200 mb-2">Pot</h2>
         <p className="text-2xl font-bold text-amber-400">{game.pot} chips</p>
+      </section>
+
+      <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
+        <h2 className="text-lg font-semibold text-stone-200 mb-2">Current turn</h2>
+        {game.callAmount === 0 ? (
+          <p className="text-stone-500">No hand in progress. Start a hand to see whose turn it is.</p>
+        ) : !currentPlayer ? (
+          <p className="text-stone-500">Waiting for next action.</p>
+        ) : currentPlayer.hasFolded || currentPlayer.isAllIn ? (
+          <p className="text-stone-500">
+            <span className="text-stone-300">{currentPlayer.name}</span> has folded or is all in; turn will advance.
+          </p>
+        ) : (
+          <>
+            <p className="text-stone-200 mb-3">
+              <span className="font-medium text-amber-400">{currentPlayer.name}</span>
+              {toCall > 0 && (
+                <span className="text-stone-500 ml-2">— to call: {toCall} chips</span>
+              )}
+            </p>
+            <p className="text-sm text-stone-500 mb-4">Play their move:</p>
+            <div className="flex flex-wrap gap-2 items-center">
+              {validActions.includes("check") && (
+                <button
+                  type="button"
+                  onClick={() => playForPlayer("check")}
+                  className="rounded-lg bg-stone-600 px-4 py-2 text-sm font-medium hover:bg-stone-500"
+                >
+                  Check
+                </button>
+              )}
+              {validActions.includes("call") && (
+                <button
+                  type="button"
+                  onClick={() => playForPlayer("call")}
+                  className="rounded-lg bg-stone-600 px-4 py-2 text-sm font-medium hover:bg-stone-500"
+                >
+                  Call {toCall}
+                </button>
+              )}
+              {validActions.includes("raise") && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={currentPlayer ? game.callAmount - currentPlayer.betThisRound + 1 : 1}
+                    placeholder="Amount"
+                    value={raiseAmount}
+                    onChange={(e) => setRaiseAmount(e.target.value)}
+                    className="w-24 rounded border border-stone-600 bg-stone-800 px-2 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => playForPlayer("raise")}
+                    className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-stone-950 hover:bg-amber-500"
+                  >
+                    Raise
+                  </button>
+                </div>
+              )}
+              {validActions.includes("fold") && (
+                <button
+                  type="button"
+                  onClick={() => playForPlayer("fold")}
+                  className="rounded-lg bg-red-900/60 px-4 py-2 text-sm font-medium text-red-300 hover:bg-red-900/80"
+                >
+                  Fold
+                </button>
+              )}
+              {validActions.includes("all-in") && (
+                <button
+                  type="button"
+                  onClick={() => playForPlayer("all-in")}
+                  className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-amber-100 hover:bg-amber-600"
+                >
+                  All in ({currentPlayer.chips})
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
+        <h2 className="text-lg font-semibold text-stone-200 mb-4">Start hand</h2>
+        <p className="text-sm text-stone-500 mb-3">
+          Requires 3 players. Post blinds and ante; first to act is Under the Gun (left of the Big Blind).
+        </p>
+        <button
+          type="button"
+          onClick={game.startHand}
+          disabled={game.players.length < 3}
+          className="rounded bg-amber-600 px-4 py-2 font-medium text-stone-950 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Start hand
+        </button>
+        {game.players.length > 0 && game.players.length < 3 && (
+          <p className="text-amber-300/90 text-sm mt-2">Add {3 - game.players.length} more player(s) to start.</p>
+        )}
       </section>
 
       <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
@@ -253,24 +370,6 @@ export default function AdminPage() {
               );
             })}
           </ul>
-        )}
-      </section>
-
-      <section className="mb-8 rounded-xl border border-stone-700 bg-stone-900/50 p-6">
-        <h2 className="text-lg font-semibold text-stone-200 mb-4">Start hand</h2>
-        <p className="text-sm text-stone-500 mb-3">
-          Requires 3 players. Post blinds and ante; first to act is Under the Gun (left of the Big Blind).
-        </p>
-        <button
-          type="button"
-          onClick={game.startHand}
-          disabled={game.players.length < 3}
-          className="rounded bg-amber-600 px-4 py-2 font-medium text-stone-950 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          Start hand
-        </button>
-        {game.players.length > 0 && game.players.length < 3 && (
-          <p className="text-amber-300/90 text-sm mt-2">Add {3 - game.players.length} more player(s) to start.</p>
         )}
       </section>
 

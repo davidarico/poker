@@ -150,7 +150,7 @@ export default function HomePage() {
 
       {!handStarted && (
         <p className="text-stone-500 text-center py-4 rounded-xl border border-stone-700 bg-stone-900/30 px-4">
-          Waiting for the admin to start the hand. You need at least 3 players; first to act will be Under the Gun (left of the Big Blind).
+          Waiting for the overlord to start the hand.
         </p>
       )}
 
